@@ -26,6 +26,7 @@ export default ({
     if (!pipelines) return null;
     let updatedSelected = [...selectedItems];
     const selectPipeline = (id: string, checked: boolean) => {
+        if (checked && updatedSelected.includes(id)) return updatedSelected;
         const newSelected = checked
             ? [...updatedSelected, id]
             : updatedSelected.filter(item => item !== id);
@@ -84,15 +85,15 @@ const GroupPanel = ({
     const filteredItems = items.filter((item: CIPipeline) =>
         filter ? item.name.toLowerCase().includes(filter.toLowerCase()) : true,
     );
-    if (filteredItems.length === 0) return null;
-
     const allVisibleChecked = filteredItems.every(item =>
         selectedItems.includes(item.id),
     );
     const someVisibleChecked = filteredItems.some(item =>
         selectedItems.includes(item.id),
     );
+    // hooks must run before the early return below
     const [open, setOpen] = useState(defaultOpen ?? someVisibleChecked);
+    if (filteredItems.length === 0) return null;
     if (!open && filter) setOpen(true);
 
     const checkAll = e => {
@@ -197,12 +198,6 @@ const PipelineListItem = ({
     onChanged: (id: string, isChecked: boolean) => void;
     filter?: string;
 }) => {
-    const pipelineName = filter
-        ? pipeline.name.replace(
-              new RegExp(filter, 'gi'),
-              '<span class="ui-match">$&</span>',
-          )
-        : pipeline.name;
     return (
         <Form.Group key={pipeline.id}>
             <Row>
@@ -219,7 +214,9 @@ const PipelineListItem = ({
                     <Form.Label
                         className={pipeline.isDisabled ? 'text-body-secondary' : ''}
                     >
-                        <p dangerouslySetInnerHTML={{ __html: pipelineName }} />
+                        <p>
+                            <HighlightedName name={pipeline.name} filter={filter} />
+                        </p>
                     </Form.Label>
                 </Col>
                 <Col sm="auto">
@@ -233,3 +230,29 @@ const PipelineListItem = ({
         </Form.Group>
     );
 };
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// split with a capture group keeps the matches: odd indexes are the matched parts
+export const splitMatches = (name: string, filter?: string) => {
+    if (!filter) return [{ isMatch: false, text: name }];
+    const pattern = new RegExp(`(${escapeRegExp(filter)})`, 'gi');
+    return name
+        .split(pattern)
+        .map((text, index) => ({ isMatch: index % 2 === 1, text }))
+        .filter(part => part.text !== '');
+};
+
+const HighlightedName = ({ name, filter }: { name: string; filter?: string }) => (
+    <>
+        {splitMatches(name, filter).map((part, i) =>
+            part.isMatch ? (
+                <span key={i} className="ui-match">
+                    {part.text}
+                </span>
+            ) : (
+                part.text
+            ),
+        )}
+    </>
+);

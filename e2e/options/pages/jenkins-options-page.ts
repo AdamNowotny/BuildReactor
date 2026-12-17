@@ -46,6 +46,25 @@ export default class JenkinsOptionsPage {
         await row.getByRole('checkbox').check();
     }
 
+    async filter(text: string) {
+        await this.page.getByPlaceholder('Search...').fill(text);
+    }
+
+    async selectGroup(name: string) {
+        const header = this.page.locator('.card-header').filter({
+            has: this.group(name),
+        });
+        await header.getByRole('checkbox').check();
+    }
+
+    async expectNoDuplicateSelectedPipelines() {
+        const ids = await this.page
+            .locator('.selected-pipelines .project-name')
+            .allTextContents();
+        expect(ids.length).toBeGreaterThan(0);
+        expect(ids).toEqual([...new Set(ids)]);
+    }
+
     async save() {
         await this.page.getByRole('button', { name: 'Save', exact: true }).click();
     }
